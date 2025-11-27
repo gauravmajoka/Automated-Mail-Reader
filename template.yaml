@@ -1,0 +1,114 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  mailbox-crm-automation
+
+  Sample SAM Template for mailbox-crm-automation
+
+Parameters:
+  ImapHost:
+    Type: String
+    Description: IMAP Server Host
+  ImapUser:
+    Type: String
+    Description: IMAP Username/Email
+  ImapPassword:
+    Type: String
+    Description: IMAP Password
+    NoEcho: true
+  CrmApiKey:
+    Type: String
+    Description: CRM API Key
+    Default: "placeholder"
+
+Globals:
+  Function:
+    Timeout: 300
+    MemorySize: 128
+    Environment:
+      Variables:
+        PROCESSED_TABLE: !Ref ProcessedEmailsTable
+        CONFIG_TABLE: !Ref SystemConfigTable
+        IMAP_HOST: !Ref ImapHost
+        IMAP_USER: !Ref ImapUser
+        IMAP_PASSWORD: !Ref ImapPassword
+        CRM_API_KEY: !Ref CrmApiKey
+        # Add other env vars here or in parameter overrides
+
+Resources:
+  MailboxReaderFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: src/
+      Handler: lambda_handler.lambda_handler
+      Runtime: python3.12
+      Architectures:
+        - x86_64
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref ProcessedEmailsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref SystemConfigTable
+      Events:
+        ScheduledEvent:
+          Type: Schedule
+          Properties:
+            Schedule: rate(5 minutes)
+            Name: MailboxPollSchedule
+            Description: Polls mailbox every 5 minutes
+            Enabled: True
+        ApiStats:
+          Type: Api
+          Properties:
+            Path: /stats
+            Method: get
+        ApiConfig:
+          Type: Api
+          Properties:
+            Path: /config
+            Method: post
+        ApiOptions:
+          Type: Api
+          Properties:
+            Path: /stats
+            Method: options
+        ApiOptionsConfig:
+          Type: Api
+          Properties:
+            Path: /config
+            Method: options
+
+  ProcessedEmailsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: ProcessedEmails
+      AttributeDefinitions:
+        - AttributeName: message_id
+          AttributeType: S
+      KeySchema:
+        - AttributeName: message_id
+          KeyType: HASH
+      BillingMode: PAY_PER_REQUEST
+
+  SystemConfigTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: SystemConfig
+      AttributeDefinitions:
+        - AttributeName: config_key
+          AttributeType: S
+      KeySchema:
+        - AttributeName: config_key
+          KeyType: HASH
+      BillingMode: PAY_PER_REQUEST
+
+Outputs:
+  MailboxReaderFunction:
+    Description: "Mailbox Reader Lambda Function ARN"
+    Value: !GetAtt MailboxReaderFunction.Arn
+  ProcessedEmailsTable:
+    Description: "DynamoDB Table for Processed Emails"
+    Value: !Ref ProcessedEmailsTable
+  DashboardApiUrl:
+    Description: "API Gateway endpoint URL"
+    Value: !Sub "https://${ServerlessRestApi}.execute-api.${AWS::Region}.amazonaws.com/Prod/"

@@ -1,0 +1,14 @@
+version = 0.1
+
+[default.deploy.parameters]
+stack_name = "mailbox-crm-stack"
+resolve_s3 = true
+s3_prefix = "mailbox-crm-stack"
+confirm_changeset = true
+capabilities = "CAPABILITY_IAM"
+disable_rollback = true
+image_repositories = []
+parameter_overrides = "ImapHost=\"imap.gmail.com\" ImapUser=\"aashish.9784@gmail.com\" CrmApiKey=\"placeholder\""
+
+[default.global.parameters]
+region = "ap-south-1"
